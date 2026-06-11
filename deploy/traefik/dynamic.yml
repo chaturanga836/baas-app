@@ -1,0 +1,72 @@
+http:
+  routers:
+    control-plane:
+      rule: "PathPrefix(`/v1/admin`)"
+      service: control-plane
+      entryPoints:
+        - web
+      middlewares:
+        - strip-admin-prefix
+
+    postgrest:
+      rule: "PathPrefix(`/v1/rest`)"
+      service: postgrest
+      entryPoints:
+        - web
+      middlewares:
+        - strip-rest-prefix
+
+    centrifugo:
+      rule: "PathPrefix(`/v1/realtime`)"
+      service: centrifugo
+      entryPoints:
+        - web
+      middlewares:
+        - strip-realtime-prefix
+
+    minio:
+      rule: "PathPrefix(`/v1/storage`)"
+      service: minio
+      entryPoints:
+        - web
+      middlewares:
+        - strip-storage-prefix
+
+  middlewares:
+    strip-admin-prefix:
+      stripPrefix:
+        prefixes:
+          - "/v1/admin"
+    strip-rest-prefix:
+      stripPrefix:
+        prefixes:
+          - "/v1/rest"
+    strip-realtime-prefix:
+      stripPrefix:
+        prefixes:
+          - "/v1/realtime"
+    strip-storage-prefix:
+      stripPrefix:
+        prefixes:
+          - "/v1/storage"
+
+  services:
+    control-plane:
+      loadBalancer:
+        servers:
+          - url: "http://control-plane:8080"
+
+    postgrest:
+      loadBalancer:
+        servers:
+          - url: "http://postgrest:3000"
+
+    centrifugo:
+      loadBalancer:
+        servers:
+          - url: "http://centrifugo:8000"
+
+    minio:
+      loadBalancer:
+        servers:
+          - url: "http://minio:9000"

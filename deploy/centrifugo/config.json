@@ -1,0 +1,31 @@
+{
+  "client": {
+    "token": {
+      "hmac_secret_key": "${CENTRIFUGO_TOKEN_HMAC_SECRET}"
+    },
+    "allowed_origins": ["*"]
+  },
+  "http_api": {
+    "key": "${CENTRIFUGO_API_KEY}"
+  },
+  "admin": {
+    "enabled": true,
+    "password": "${CENTRIFUGO_ADMIN_PASSWORD}",
+    "secret": "${CENTRIFUGO_ADMIN_SECRET}"
+  },
+  "channel": {
+    "without_namespace": {
+      "presence": true,
+      "history_size": 10,
+      "history_ttl": "300s"
+    },
+    "namespaces": [
+      {
+        "name": "project",
+        "presence": true,
+        "history_size": 50,
+        "history_ttl": "600s"
+      }
+    ]
+  }
+}

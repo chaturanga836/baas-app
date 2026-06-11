@@ -1,0 +1,15 @@
+.env
+services/control-plane/control-plane
+services/control-plane/control-plane.exe
+*.exe
+*.dll
+*.so
+*.dylib
+node_modules/
+dist/
+build/
+.idea/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,91 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-baas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-baas_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-baas}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations/control:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-baas} -d ${POSTGRES_DB:-baas}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgrest:
+    image: postgrest/postgrest:v12.2.3
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://${POSTGRES_USER:-baas}:${POSTGRES_PASSWORD:-baas_dev_password}@postgres:5432/${POSTGRES_DB:-baas}
+      PGRST_DB_SCHEMAS: ${PGRST_DB_SCHEMAS:-public}
+      PGRST_DB_ANON_ROLE: ${PGRST_DB_ANON_ROLE:-anon}
+      PGRST_JWT_SECRET: ${PGRST_JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
+      PGRST_OPENAPI_SERVER_PROXY_URI: ${BAAS_PUBLIC_URL:-http://localhost}/v1/rest
+    ports:
+      - "3000:3000"
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-baasminio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-baas_minio_password}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  centrifugo:
+    image: centrifugo/centrifugo:v6
+    command: centrifugo --config=/centrifugo/config.json
+    environment:
+      CENTRIFUGO_TOKEN_HMAC_SECRET: ${CENTRIFUGO_TOKEN_HMAC_SECRET:-centrifugo-hmac-secret-change-in-production}
+      CENTRIFUGO_API_KEY: ${CENTRIFUGO_API_KEY:-centrifugo-api-key-change-in-production}
+      CENTRIFUGO_ADMIN_PASSWORD: ${CENTRIFUGO_ADMIN_PASSWORD:-admin}
+      CENTRIFUGO_ADMIN_SECRET: ${CENTRIFUGO_ADMIN_SECRET:-admin-secret}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./deploy/centrifugo/config.json:/centrifugo/config.json:ro
+
+  control-plane:
+    build:
+      context: ./services/control-plane
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-baas}:${POSTGRES_PASSWORD:-baas_dev_password}@postgres:5432/${POSTGRES_DB:-baas}?sslmode=disable
+      CONTROL_PLANE_PORT: ${CONTROL_PLANE_PORT:-8080}
+      CONTROL_PLANE_JWT_SECRET: ${CONTROL_PLANE_JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
+      TENANT_MIGRATION_PATH: /app/migrations/tenant
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./migrations/tenant:/app/migrations/tenant:ro
+
+  traefik:
+    image: traefik:v3.3
+    depends_on:
+      - control-plane
+      - postgrest
+      - centrifugo
+      - minio
+    ports:
+      - "80:80"
+      - "8088:8080"
+    volumes:
+      - ./deploy/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./deploy/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+
+volumes:
+  postgres_data:
+  minio_data:
